@@ -1,0 +1,10 @@
+.env
+.env.*
+*.pdf
+!conclusion.pdf
+cache/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.tmp/
