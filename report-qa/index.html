@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>财报检索室 · 家电及零部件行业半年报</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#102f34;font:16px/1.65 "Microsoft YaHei","PingFang SC",sans-serif}
+main{max-width:1520px;margin:auto;position:relative;container-type:inline-size}
+canvas{width:100%;display:block}button,input{font:inherit}button,a{cursor:pointer;color:#006c61}
+a{text-underline-offset:4px}button{background:#e5f4ee;border:0;border-radius:8px;padding:9px 16px}
+#controls>*{position:absolute;border-radius:6px;display:block;border:0;background:transparent;padding:0;transition:background .16s}
+#controls button:hover,#controls a:hover{background:rgba(0,90,80,.07)}
+#controls input{background:white;color:#102f34;padding:0 .58cqw;font-size:1.47cqw}*:focus-visible{outline:3px solid #68b3a4;outline-offset:2px}
+#mobile{display:none}dialog{border:0;border-radius:18px;width:min(880px,95%);padding:0 28px 28px;color:inherit;max-height:85vh}
+dialog::backdrop{background:#102f3480}header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:white;gap:8px;padding:14px 0;border-bottom:1px solid #dce5e3}
+h2{font-size:20px;margin:5px 0}h3{margin:22px 0 0;font-size:17px}p{margin:10px 0}small{color:#536d72}
+.row{padding:13px 0;border-bottom:1px solid #dce5e3;display:flex;flex-wrap:wrap;align-items:center;gap:7px 22px;justify-content:space-between}
+.row span{flex:1 1 290px}.stack{display:grid;gap:10px;margin-top:14px}.stack button{text-align:left}
+#sr{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+@media(max-width:880px){#desk{display:none}#mobile{display:block;padding:20px;max-width:680px;margin:auto}
+nav,form{display:flex;gap:6px;flex-wrap:wrap}form{margin:16px 0}form input{flex:1;min-width:160px;padding:10px;border-radius:8px;border:1px solid #acc4bb}
+article{background:white;border-radius:14px;padding:18px;margin-top:16px}h1{font-size:24px}button{padding:8px 12px}dialog{padding:0 17px 18px}}
+</style>
+</head><body>
+<main>
+<div id="desk"><canvas id="screen" aria-hidden="true"></canvas><div id="controls"></div></div>
+<div id="mobile">
+<h1>财报检索室</h1><p>家电及零部件行业 · 2024 年半年报</p>
+<nav><button data-act="examples">示例</button><button data-act="library">原文目录</button><button data-act="trace">召回记录</button><button data-act="png">截图</button></nav>
+<form id="mobileform"><input id="mq" aria-label="输入问题" maxlength="130" required><button>提问</button></form>
+<article id="answer"></article><article id="evidence"></article>
+</div>
+<div id="sr" role="status" aria-live="polite"></div></main>
+<dialog id="dialog"><header><h2 id="title"></h2><button id="close">关闭 ×</button></header><div id="body"></div></dialog>
+<noscript>请启用 JavaScript，所有检索均在本地运行。</noscript>
+<script src="data.js"></script><script src="engine.js"></script><script src="view.js"></script>
+<script>
+"use strict";
+const examples=[
+  "格力电器2024年上半年营收多少，同比增长多少？",
+  "九阳股份的归母净利润和扣非归母净利润分别是多少？",
+  "000921期末归母净资产是多少，较上年末如何变化？",
+  "老板电器的销售费用率同比变动多少个百分点？",
+  "小熊电器的经营现金流为什么由正转负？",
+  "苏泊尔的经营现金流为什么下降？",
+  "老板电器用什么指标评估用户口碑？",
+  "11家公司的营业收入排在前三的是谁？",
+  "样本中哪些公司增收不增利？",
+  "哪些公司营收同比增长，经营现金流净额却同比下降？"
+];
+const $=id=>document.getElementById(id);
+const D=$("dialog"), B=$("body");
+let current, desktop;
+function make(tag,t="",cls=""){
+  const el=document.createElement(tag);el.textContent=t;el.className=cls;return el;
+}
+function link(t,href){
+  const a=make("a",t);a.href=href;a.target="_blank";a.rel="noopener noreferrer";return a;
+}
+function original(d){
+  const s=QA.company(d.c);
+  return link(s.name+" · PDF 第 "+d.p+" 页 ↗",QA.cite(d));
+}
+function evidence(target,list){
+  target.replaceChildren(make("h2","原文依据"));
+  for(const d of list){
+    const el=make("div","","row");
+    const detail=d.key ? QA.labels[d.key]+"　"+(QA.balance(d.key)?"期末":"本期")+" "+QA.formatRaw(d,"now")+
+      "　"+(QA.balance(d.key)?"上年末":"上年同期")+" "+QA.formatRaw(d,"prev")+"　变动 "+QA.change(d)+
+      (d.key==="why"?"　"+(d.cause||"变动原因栏为空"):"") : "正文定位";
+    el.append(make("span",detail),original(d),make("small",REPORTS.sections[d.section]+" · "+d.id));
+    target.append(el);
+  }
+}
+function show(name){
+  if(name==="png"){
+    const a=make("a");a.href=$("screen").toDataURL("image/png");a.download="财报问答页面.png";a.click();return;
+  }
+  if(name.startsWith("q")){run(examples[+name.slice(1)]);return;}
+  if(name==="ask"){run(desktop.value);return;}
+  B.replaceChildren();
+  $("title").textContent=({trace:"召回记录",library:"11 份半年报全文",audit:"检索与计算明细",examples:"试试这些问题"})[name];
+  if(name==="library") {
+    B.append(make("p","点击公司名称打开巨潮资讯网原始 PDF。页码按 PDF 文件从 1 开始计算。"));
+    for(const s of REPORTS.reports){
+      const row=make("div","","row");
+      const btn=make("button","查看营收");btn.onclick=()=>run(s.name+"的营业收入是多少？");
+      row.append(link(s.code+"　"+s.name+" ↗",s.url),make("small",s.pages+" 页"),btn);B.append(row);
+    }
+  }else if(name==="examples"){
+    const stack=make("div","","stack");
+    examples.forEach((q,i)=>{const b=make("button",(i+1)+"　"+q);b.onclick=()=>run(q);stack.append(b);});B.append(stack);
+  }else if(name==="audit"){
+    B.append(make("p",current.answer));
+    const group=make("div");evidence(group,current.hits);B.append(group);
+  }else if(name==="trace"){
+    B.append(make("p",current.question),make("small","按公司、指标分别检索。BM25 和向量相似度各取前 40 名，融合后优先展示同口径表格行。"));
+    for(const g of current.traces){
+      B.append(make("h3",(g.code?QA.company(g.code).name+" · ":"")+(g.field==="why"?"变动原因":QA.labels[g.field]||"正文检索")));
+      g.hits.forEach((hit,i)=>{
+        const d=QA.byId.get(hit.id),row=make("div","","row");
+        row.append(make("span",(i+1)+". "+hit.id+"　"+REPORTS.sections[d.section]),original(d),
+          make("small","BM25 "+hit.bm.toFixed(2)+"　余弦 "+hit.cos.toFixed(3)+"　RRF "+hit.rrf.toFixed(4)));
+        B.append(row);
+      });
+    }
+    if(!current.traces.length)B.append(make("p","本题超出检索范围。"));
+  }
+  if(!D.open)D.showModal();D.scrollTop=0;
+}
+function run(q){
+  if(D.open)D.close();
+  current=QA.ask(q.trim());const r=current;
+  const {zones,W,H}=paintPage($("screen"),r,Math.min(2,Math.max(1.5,window.devicePixelRatio||1)));
+  $("controls").replaceChildren();
+  for(const z of zones){
+    let el;
+    if(z.action==="input"){
+      desktop=el=make("input");desktop.value=r.question;desktop.maxLength=130;desktop.placeholder="输入问题，如格力电器的营收是多少？";
+      desktop.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)run(desktop.value);};
+    }else if(z.action.startsWith("https://"))el=link("",z.action);
+    else{el=make("button");el.onclick=()=>show(z.action);}
+    el.setAttribute("aria-label",z.label);el.title=z.label;
+    Object.assign(el.style,{left:z.x/W*100+"%",top:z.y/H*100+"%",width:z.w/W*100+"%",height:z.h/H*100+"%"});
+    $("controls").append(el);
+  }
+  $("mq").value=r.question;
+  $("answer").replaceChildren(make("h2","查询结果"),make("p",r.answer));
+  const matched=r.rows.flatMap(x=>Object.values(x.cells));
+  evidence($("evidence"),matched.length?matched:r.hits);
+  $("sr").textContent=r.answer;
+}
+$("close").onclick=()=>D.close();
+$("mobileform").onsubmit=e=>{e.preventDefault();run($("mq").value);};
+document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>show(b.dataset.act));
+const initial=new URLSearchParams(location.search).get("q");
+run(initial?.slice(0,130)||examples[4]);
+</script></body></html>
